@@ -1,794 +1,229 @@
-// presets.js
-// Companion module for Livestream Studio 6
+import { combineRgb } from '@companion-module/base'
+import { GFX, inputChoices, MASTERS, mediaChoices } from './choices.js'
+import { HEADPHONES_BLUE, LIVE_RED, MUTE_RED, PREVIEW_GREEN, WHITE } from './feedbacks.js'
+import * as icons from './icons.js'
 
+const BLACK = combineRgb(0, 0, 0)
+const DARK_BLUE = combineRgb(0, 0, 50)
+const GREY = combineRgb(200, 200, 200)
+const YELLOW = combineRgb(200, 200, 0)
 
-// ########################
-// #### Define Presets ####
-// ########################
+const local = (name) => ({ isExpression: true, value: `$(local:${name})` })
+const act = (actionId, options = {}) => ({ actionId, options })
+const when = (feedbackId, options, style) => ({ feedbackId, options, style })
 
-exports.initPresets = function () {
-    const self = this;
-    self.log('info', '[Livestream Studio] Setting preset definitions')
-    
-    const presets = [];
-  
-    // Iterate inputs to create program/preview buses
-    for (const input in self.data.inputs) {
-        if (Object.hasOwnProperty.call(self.data.inputs, input)) {
-            const element = self.data.inputs[input];
-            
-            // Preview Bus
-            presets.push({
-                category: 'Pgm/Pvw Bus',
-                label   : `setPreviewSource${element.id}`,
-                bank    : {
-                    style    : 'text',
-                    text     : `PVW\\n\$(studio:input_${element.id + 1}_name)`,  //'PVW ' + element.label.split(/:/)[0] + '\\n' + element.label.split(/:/)[1],
-                    size     : '14',
-                    alignment: 'center:top',
-                    color    : self.rgb(255,255,255),
-                    bgcolor  : self.rgb(50,50,50)
-                },
-                actions: [{
-                    action : 'setPreviewSrc',
-                    options: {
-                        input: [parseInt(element.id)]
-                    }
-                }],
-                feedbacks: [{
-                    type: 'previewSource',
-                    options: {
-                        input: parseInt(element.id)
-                    },
-                    style : {
-                        color  : self.rgb(255,255,255),
-                        bgcolor: self.rgb(0, 175, 0)
-                    }
-                }]
-            });
-            
-             // Program Bus
-             presets.push({
-                category: 'Pgm/Pvw Bus',
-                label   : `setProgramSource${element.id}`,
-                bank    : {
-                    style    : 'text',
-                    text     : `PGM\\n\$(studio:input_${element.id + 1}_name)`,   //'PGM ' + element.label.split(/:/)[0] + '\\n' + element.label.split(/:/)[1],
-                    size     : '14',
-                    alignment: 'center:top',
-                    color    : self.rgb(255,255,255)
-                },
-                actions: [{
-                    action : 'setProgramSrc',
-                    options: {
-                        input: [parseInt(element.id)]
-                    }
-                }],
-                feedbacks: [{
-                    type: 'programSource',
-                    options: {
-                        input: parseInt(element.id)
-                    },
-                    style : {
-                        color  : self.rgb(255,255,255),
-                        bgcolor: self.rgb(200, 0, 0)
-                    }
-                }]
-            });
+/** With more than one action, each press runs the next one */
+const button = (name, style, actions, feedbacks = [], variable) => ({
+	type: 'simple',
+	name,
+	style: { size: 14, color: WHITE, bgcolor: BLACK, ...style },
+	steps: actions.map((action) => ({ down: [action], up: [] })),
+	feedbacks,
+	localVariables: variable ? [{ variableType: 'simple', variableName: variable, startupValue: 1 }] : [],
+})
 
-            // Audio: Mute Toggle
-            presets.push({
-                category: 'Audio',
-                label   : `audioMute${element.id}`,
-                bank    : {
-                    style    : 'text',
-                    text     : `\$(studio:input_${element.id + 1}_name)`,
-                    size     : '14',
-                    alignment: 'center:bottom',
-                    png64    : self.ICON_SPEAKER_ON,
-                    color    : self.rgb(255,255,255),
-                    bgcolor  : self.rgb(0,0,0),
-                    latch    : true
-                },
-                actions: [{
-                    action : 'inputAudioMute',
-                    options: {
-                        input     : [element.id],
-                        muteAction: 1
-                    }
-                }],
-                release_actions: [{
-                    action : 'inputAudioMute',
-                    options: {
-                        input     : [element.id],
-                        muteAction: 0
-                    }
-                }],
-                feedbacks: [{
-                    type   : 'inputAudioMute',
-                    options: {
-                        input: [element.id]
-                    },
-                    style : {
-                        bgcolor: self.rgb(150,0,0),
-                        png64  : self.ICON_SPEAKER_OFF
-                    }
-                }]
-            });
-            
-            // Audio: Headphones Toggle
-            presets.push({
-                category: 'Audio',
-                label   : `audioHeadphones${element.id}`,
-                bank    : {
-                    style    : 'text',
-                    text     : `\$(studio:input_${element.id + 1}_name)`,
-                    size     : '14',
-                    alignment: 'center:bottom',
-                    png64    : self.ICON_HEADPHONES_OFF,
-                    color    : self.rgb(255,255,255),
-                    bgcolor  : self.rgb(0,0,50),
-                    latch    : true
-                },
-                actions: [{
-                    action : 'inputAudioHeadphones',
-                    options: {
-                        input     : [element.id],
-                        audioHeadphoneAction: 1
-                    }
-                }],
-                release_actions: [{
-                    action : 'inputAudioHeadphones',
-                    options: {
-                        input     : [element.id],
-                        audioHeadphoneAction: 2
-                    }
-                }],
-                feedbacks: [{
-                    type   : 'inputAudioHeadphones',
-                    options: {
-                        input: [element.id]
-                    },
-                    style : {
-                        bgcolor: self.rgb(0,0,150),
-                        png64  : self.ICON_HEADPHONES_ON
-                    }
-                }]
-            });
+const icon = (png64, bgcolor = BLACK) => ({ png64, bgcolor, alignment: 'center:bottom' })
 
-            // Audio: Audio to Program
-            presets.push({
-                category: 'Audio',
-                label   : `audioToPgm${element.id}`,
-                bank    : {
-                    style    : 'text',
-                    text     : `AUDIO\\n\$(studio:input_${element.id + 1}_name)`,
-                    size     : '14',
-                    color    : self.rgb(255,255,255)
-                },
-                actions: [{
-                    action : 'inputAudioOnPgm',
-                    options: {
-                        input           : [element.id],
-                        audioOnPgmAction: 'always'
-                    }
-                }],
-                feedbacks: [{
-                    type   : 'inputAudioToPgm',
-                    options: {
-                        input          : [element.id],
-                        audioToPgmState: 0
-                    },
-                    style : {
-                        bgcolor: self.rgb(60,60,60)
-                    }
-                },
-                {
-                    type   : 'inputAudioToPgm',
-                    options: {
-                        input          : [element.id],
-                        audioToPgmState: 1
-                    },
-                    style : {
-                        bgcolor: self.rgb(200,0,0)
-                    }
-                },
-                {
-                    type   : 'inputAudioToPgm',
-                    options: {
-                        input          : [element.id],
-                        audioToPgmState: 2
-                    },
-                    style : {
-                        bgcolor: self.rgb(200,200,0),
-                        color  : self.rgb(40,40,40)
-                    }
-                }]
-            });
+export function getPresets(studio, label) {
+	const inputVariable = (name) => `$(${label}:input_$(local:input)_${name})`
+	const mediaVariable = `$(${label}:input_$(local:media)_name)`
+	const input = local('input')
+	const gfx = local('gfx')
+	const media = local('media')
 
-            // Audio: Volume Level
-            presets.push({
-                category: 'Audio',
-                label   : `audioVolume${element.id}`,
-                bank    : {
-                    style    : 'text',
-                    text     : `VOL\\n\$(studio:input_${element.id + 1}_name)`,
-                    size     : '14',
-                    color    : self.rgb(255,255,255)
-                },
-                actions: [{
-                    action : 'setAudioVolume',
-                    options: {
-                        input  : [element.id],
-                        volume : 0
-                    }
-                }],
-                feedbacks: [{
-                    type   : 'inputAudioVolume',
-                    options: {
-                        input : [element.id],
-                        value : true
-                    }
-                }]
-            });
+	const inputPresets = {
+		setPreviewSource: button(
+			'Set preview source',
+			{ text: `PVW\\n${inputVariable('name')}`, alignment: 'center:top', bgcolor: combineRgb(50, 50, 50) },
+			[act('setPreviewSrc', { input })],
+			[when('previewSource', { input }, PREVIEW_GREEN)],
+			'input',
+		),
+		setProgramSource: button(
+			'Set program source',
+			{ text: `PGM\\n${inputVariable('name')}`, alignment: 'center:top' },
+			[act('setProgramSrc', { input })],
+			[when('programSource', { input }, LIVE_RED)],
+			'input',
+		),
+		audioMute: button(
+			'Mute',
+			{ text: inputVariable('name'), ...icon(icons.SPEAKER_ON) },
+			['on', 'off'].map((muteAction) => act('inputAudioMute', { input, muteAction })),
+			[when('inputAudioMute', { input }, { ...MUTE_RED, png64: icons.SPEAKER_OFF })],
+			'input',
+		),
+		audioHeadphones: button(
+			'Headphones',
+			{ text: inputVariable('name'), ...icon(icons.HEADPHONES_OFF, DARK_BLUE) },
+			[1, 0].map((audioHeadphoneAction) => act('inputAudioHeadphones', { input, audioHeadphoneAction })),
+			[when('inputAudioHeadphones', { input }, { ...HEADPHONES_BLUE, png64: icons.HEADPHONES_ON })],
+			'input',
+		),
+		audioToPgm: button(
+			'Audio always to program',
+			{ text: `AUDIO\\n${inputVariable('name')}` },
+			[act('inputAudioOnPgm', { input, audioOnPgmAction: 1 })],
+			[
+				when('inputAudioToPgm', { input, audioToPgmState: 0 }, { bgcolor: combineRgb(60, 60, 60) }),
+				when('inputAudioToPgm', { input, audioToPgmState: 1 }, { bgcolor: LIVE_RED.bgcolor }),
+				when('inputAudioToPgm', { input, audioToPgmState: 2 }, { bgcolor: YELLOW, color: combineRgb(40, 40, 40) }),
+			],
+			'input',
+		),
+		audioVolume: button(
+			'Set volume to 0',
+			{ text: `VOL\\n${inputVariable('name')}\\n${inputVariable('volume_db')} dB` },
+			[act('setAudioVolume', { input, volume: 0 })],
+			[{ feedbackId: 'inputAudioVolume', options: { input, value: false } }],
+			'input',
+		),
+		audioGain: button(
+			'Set gain to 0',
+			{ text: `GAIN\\n${inputVariable('name')}\\n${inputVariable('gain')}` },
+			[act('setAudioGain', { input, gain: 0 })],
+			[],
+			'input',
+		),
+	}
 
-            // Audio: Gain Level
-            presets.push({
-                category: 'Audio',
-                label   : `audioGain${element.id}`,
-                bank    : {
-                    style    : 'text',
-                    text     : `GAIN\\n\$(studio:input_${element.id + 1}_name)`,
-                    size     : '14',
-                    color    : self.rgb(255,255,255)
-                },
-                actions: [{
-                    action : 'setAudioGain',
-                    options: {
-                        input  : [element.id],
-                        gain   : 0
-                    }
-                }],
-                feedbacks: [{
-                    type   : 'inputAudioGain',
-                    options: {
-                        input : [element.id]
-                    }
-                }]
-            });
-        }
-    }  //end of for loop
+	const gfxPresets = {
+		pushGFX: button(
+			'Push',
+			{ text: 'GFX-$(local:gfx)', ...icon(icons.PUSH_COLOR) },
+			[act('controlGFX', { gfx, gfxAction: 'push' })],
+			[
+				when('gfxPushed', { gfx }, { png64: icons.PUSH }),
+				when('gfxCanPush', { gfx, blink: true }, { png64: icons.PUSH, color: YELLOW }),
+			],
+			'gfx',
+		),
+		pullGFX: button(
+			'Pull',
+			{ text: 'GFX-$(local:gfx)', ...icon(icons.PULL) },
+			[act('controlGFX', { gfx, gfxAction: 'pull' })],
+			[
+				when('gfxPushed', { gfx }, { png64: icons.PULL_COLOR, bgcolor: combineRgb(100, 0, 0) }),
+				when('gfxPulled', { gfx }, { png64: icons.PULL }),
+			],
+			'gfx',
+		),
+		previewGFX: button(
+			'Preview',
+			{ text: 'GFX-$(local:gfx)', ...icon(icons.PREVIEW) },
+			['previewShow', 'previewHide'].map((gfxAction) => act('controlGFX', { gfx, gfxAction })),
+			[when('gfxPreview', { gfx }, { png64: icons.PREVIEW_COLOR, bgcolor: combineRgb(0, 100, 0) })],
+			'gfx',
+		),
+	}
 
-    /// Master audio channels
-    for (const master in self.masterAudioChoices) {
-        if (Object.hasOwnProperty.call(self.masterAudioChoices, master)) {
-            const element = self.masterAudioChoices[master];
+	const mediaButton = (name, text, mediaAction, colours) =>
+		button(
+			name,
+			{ text: `${mediaVariable}\\n${text}`, bgcolor: DARK_BLUE },
+			[act('controlMedia', { media, mediaAction })],
+			Object.entries(colours).map(([state, bgcolor]) => when('mediaState', { media, mediaAction: state }, { bgcolor })),
+			'media',
+		)
+	const mediaPresets = {
+		mediaPlayFull: mediaButton('Play full clip', 'Play Full', 'playFull', {
+			playFull: combineRgb(0, 0, 204),
+			pause: combineRgb(0, 0, 104),
+		}),
+		mediaPlayInOut: mediaButton('Play from in to out', 'Play InOut', 'playInOut', {
+			playInOut: combineRgb(100, 0, 204),
+			pause: combineRgb(50, 0, 104),
+		}),
+		mediaPause: mediaButton('Pause', 'Pause', 'pause', {
+			playInOut: combineRgb(50, 50, 50),
+			playFull: combineRgb(50, 50, 54),
+			pause: combineRgb(200, 200, 40),
+		}),
+	}
 
-            // Master Audio: Mute Toggle
-            presets.push({
-                category: 'Master Audio',
-                label   : `masterMute${element.id}`,
-                bank    : {
-                    style    : 'text',
-                    text     : `${element.label}\\nMUTE`,
-                    size     : '14',
-                    alignment: 'center:bottom',
-                    png64    : self.ICON_SPEAKER_ON,
-                    color    : self.rgb(255,255,255),
-                    bgcolor  : self.rgb(0,0,0),
-                    latch    : true
-                },
-                actions: [{
-                    action : 'masterAudioMute',
-                    options: {
-                        master    : element.id,
-                        muteAction: 1
-                    }
-                }],
-                release_actions: [{
-                    action : 'masterAudioMute',
-                    options: {
-                        master    : element.id,
-                        muteAction: 0
-                    }
-                }],
-                feedbacks: [{
-                    type   : 'masterAudioMute',
-                    options: {
-                        master: element.id
-                    },
-                    style : {
-                        bgcolor: self.rgb(150,0,0),
-                        png64  : self.ICON_SPEAKER_OFF
-                    }
-                }]
-            });
-            
-            // Master Audio: Headphones Toggle
-            presets.push({
-                category: 'Master Audio',
-                label   : `masterHeadphones${element.id}`,
-                bank    : {
-                    style    : 'text',
-                    text     : `${element.label}`,
-                    size     : '14',
-                    alignment: 'center:bottom',
-                    png64    : self.ICON_HEADPHONES_OFF,
-                    color    : self.rgb(255,255,255),
-                    bgcolor  : self.rgb(0,0,50),
-                    latch    : true
-                },
-                actions: [{
-                    action : 'masterAudioHeadphones',
-                    options: {
-                        master              : element.id,
-                        audioHeadphoneAction: 1
-                    }
-                }],
-                release_actions: [{
-                    action : 'masterAudioHeadphones',
-                    options: {
-                        master              : element.id,
-                        audioHeadphoneAction: 0
-                    }
-                }],
-                feedbacks: [{
-                    type   : 'masterAudioHeadphones',
-                    options: {
-                        master: element.id
-                    },
-                    style : {
-                        bgcolor: self.rgb(0,0,150),
-                        png64  : self.ICON_HEADPHONES_ON
-                    }
-                }]
-            });
+	const masterPresets = {}
+	for (const { id: master, label: name } of MASTERS) {
+		masterPresets[`masterMute_${master}`] = button(
+			`${name} mute`,
+			{ text: `${name}\\nMUTE`, ...icon(icons.SPEAKER_ON) },
+			[1, 0].map((muteAction) => act('masterAudioMute', { master, muteAction })),
+			[when('masterAudioMute', { master }, { ...MUTE_RED, png64: icons.SPEAKER_OFF })],
+		)
+		masterPresets[`masterHeadphones_${master}`] = button(
+			`${name} headphones`,
+			{ text: name, ...icon(icons.HEADPHONES_OFF, DARK_BLUE) },
+			[1, 0].map((audioHeadphoneAction) => act('masterAudioHeadphones', { master, audioHeadphoneAction })),
+			[when('masterAudioHeadphones', { master }, { ...HEADPHONES_BLUE, png64: icons.HEADPHONES_ON })],
+		)
+	}
 
-        }
-    }
+	const transitionStyle = { size: 24, color: BLACK, bgcolor: GREY }
+	const transitionPresets = {
+		executeCut: button('Cut', { text: 'CUT', ...transitionStyle }, [act('transitionCut')]),
+		executeAuto: button('Auto', { text: 'AUTO', ...transitionStyle }, [act('transitionAuto')]),
+		executeFTB: button(
+			'Fade to black',
+			{ text: 'Fade to Black', color: BLACK, bgcolor: combineRgb(100, 100, 100) },
+			['fadeOut', 'fadeIn'].map((action) => act('fadeToBlack', { action })),
+			[when('fadeToBlack', {}, { bgcolor: LIVE_RED.bgcolor })],
+		),
+	}
 
+	const outputButton = (name, startedText, actions, feedbackId, option) =>
+		button(name, { text: name, size: 18, bgcolor: combineRgb(0, 150, 0) }, actions, [
+			when(feedbackId, { [option]: 'transitioning' }, { text: 'Transitioning', bgcolor: YELLOW }),
+			when(feedbackId, { [option]: 'started' }, { text: startedText, bgcolor: LIVE_RED.bgcolor }),
+		])
+	const systemPresets = {
+		toggleStreaming: outputButton(
+			'Stream',
+			'Stream Started',
+			['startStream', 'stopStream'].map((streamAction) => act('controlStream', { streamAction })),
+			'streamState',
+			'stateStream',
+		),
+		toggleRecording: outputButton(
+			'Record',
+			'Recording',
+			['startRecord', 'stopRecord'].map((recordAction) => act('controlRecord', { recordAction })),
+			'recordState',
+			'stateRecord',
+		),
+	}
 
-    // Generate GFX presets
-    for (let i = 0; i <= 2; i++) {
+	const templates = (presets, variable, templateValues) =>
+		Object.entries(presets).map(([presetId, { name }]) => ({
+			id: presetId,
+			name,
+			type: 'template',
+			presetId,
+			templateVariableName: variable,
+			templateValues,
+		}))
+	const values = (choices) => choices.map(({ id, label: name }) => ({ name, value: id }))
+	const inputs = values(inputChoices(studio.inputs))
+	const [previewSource, programSource, ...audio] = templates(inputPresets, 'input', inputs)
+	const players = values(mediaChoices(studio.inputs))
 
-        // GFX Push
-        presets.push({
-            category: 'GFX',
-            label   : `pushGFX${i}`,
-            bank    : {
-                style    : 'text',
-                text     : `GFX-${i + 1}`,
-                size     : '14',
-                alignment: 'center:bottom',
-                png64    : self.ICON_PUSH_COLOR,
-                color    : self.rgb(255,255,255)
-            },
-            actions: [{
-                action : 'controlGFX',
-                options: {
-                    gfx      : [i],
-                    gfxAction: 'push'
-                }
-            }],
-            feedbacks: [{
-                type   : 'gfxPushed',
-                options: {
-                    gfx: [i]
-                },
-                style : {
-                    png64: self.ICON_PUSH
-                }
-            },
-            {
-                type: 'gfxCanPush',
-                options: {
-                    gfx: [i],
-                    blink: 1
-                },
-                style: {
-                    png64 : self.ICON_PUSH,
-                    color : self.rgb(200,200,0)
-                } 
-            }
-        ]
-        });
-
-        // GFX Pull
-        presets.push({
-            category: 'GFX',
-            label   : `pullGFX${i}`,
-            bank    : {
-                style    : 'text',
-                text     : `GFX-${i + 1}`,
-                size     : '14',
-                alignment: 'center:bottom',
-                png64    : self.ICON_PULL,
-                color    : self.rgb(255,255,255)
-            },
-            actions: [{
-                action : 'controlGFX',
-                options: {
-                    gfx      : [i],
-                    gfxAction: 'pull'
-                }
-            }],
-            feedbacks: [{
-                type   : 'gfxPushed',
-                options: {
-                    gfx: [i]
-                },
-                style : {
-                    png64: self.ICON_PULL_COLOR,
-                    bgcolor: self.rgb(100,0,0)
-                }
-            },
-            {
-                type: 'gfxPulled',
-                options: {
-                    gfx: [i],
-                },
-                style: {
-                    png64 : self.ICON_PULL
-                } 
-            }
-        ]
-        });
-        
-        // GFX Preview
-        presets.push({
-            category: 'GFX',
-            label   : `previewGFX${i}`,
-            bank    : {
-                style    : 'text',
-                text     : `GFX-${i + 1}`,
-                size     : '14',
-                alignment: 'center:bottom',
-                png64    : self.ICON_PREVIEW,
-                color    : self.rgb(255,255,255),
-                latch    : true
-            },
-            actions: [{
-                action : 'controlGFX',
-                options: {
-                    gfx      : [i],
-                    gfxAction: 'previewShow'
-                }
-            }],
-            release_actions: [{
-                action : 'controlGFX',
-                options: {
-                    gfx      : [i],
-                    gfxAction: 'previewHide'
-                }
-            }],
-            feedbacks: [{
-                type   : 'gfxPreview',
-                options: {
-                    gfx: [i]
-                },
-                style : {
-                    png64: self.ICON_PREVIEW_COLOR,
-                    bgcolor: self.rgb(0,100,0)
-                }
-            },
-            {
-                type: 'gfxPulled',
-                options: {
-                    gfx: [i],
-                },
-                style: {
-                    png64 : self.ICON_PREVIEW
-                } 
-            }
-        ]
-        });
-
-    } // end for loop GFX
-
-    // Media Inputs
-    if (self.data.media[0] !== undefined) {
-        for (const media in self.data.media) {
-            if (Object.hasOwnProperty.call(self.data.media, media)) {
-                const element = self.data.media[media];
-                
-                // Media Play Full Clip
-                presets.push({
-                    category: 'Media',
-                    label   : `mediaPlayFull${element.id}`,
-                    bank    : {
-                        style    : 'text',
-                        text     : `${element.label}\\nPlay Full`,
-                        size     : '14',
-                        color    : self.rgb(255,255,255),
-                        bgcolor  : self.rgb(0,0,50)
-                    },
-                    actions: [{
-                        action : 'controlMedia',
-                        options: {
-                            media      : element.id,
-                            mediaAction: 'playFull'
-                        }
-                    }],
-                    feedbacks: [{
-                        type   : 'mediaState',
-                        options: {
-                            media      : element.id,
-                            mediaAction: 'playFull'
-                        },
-                        style : {
-                            bgcolor: self.rgb(0,0,204),
-                        }
-                    },
-                    {
-                        type   : 'mediaState',
-                        options: {
-                            media      : element.id,
-                            mediaAction: 'pause'
-                        },
-                        style : {
-                            bgcolor: self.rgb(0,0,104),
-                        }
-                    }]
-                });
-
-
-                // Media Play In to Out
-                presets.push({
-                    category: 'Media',
-                    label   : `mediaPlayInOut${element.id}`,
-                    bank    : {
-                        style    : 'text',
-                        text     : `${element.label}\\nPlay InOut`,
-                        size     : '14',
-                        color    : self.rgb(255,255,255),
-                        bgcolor  : self.rgb(0,0,50)
-                    },
-                    actions: [{
-                        action : 'controlMedia',
-                        options: {
-                            media      : element.id,
-                            mediaAction: 'playInOut'
-                        }
-                    }],
-                    feedbacks: [{
-                        type   : 'mediaState',
-                        options: {
-                            media      : element.id,
-                            mediaAction: 'playInOut'
-                        },
-                        style : {
-                            bgcolor: self.rgb(100,0,204),
-                        }
-                    },
-                    {
-                        type   : 'mediaState',
-                        options: {
-                            media      : element.id,
-                            mediaAction: 'pause'
-                        },
-                        style : {
-                            bgcolor: self.rgb(50,0,104),
-                        }
-                    }]
-                });
-    
-                // Media Pause
-                presets.push({
-                    category: 'Media',
-                    label   : `mediaPause${element.id}`,
-                    bank    : {
-                        style    : 'text',
-                        text     : `${element.label}\\nPause`,
-                        size     : '14',
-                        color    : self.rgb(255,255,255),
-                        bgcolor  : self.rgb(0,0,50)
-                    },
-                    actions: [{
-                        action : 'controlMedia',
-                        options: {
-                            media      : element.id,
-                            mediaAction: 'pause'
-                        }
-                    }],
-                    feedbacks: [{
-                        type   : 'mediaState',
-                        options: {
-                            media      : element.id,
-                            mediaAction: 'playInOut'
-                        },
-                        style : {
-                            bgcolor: self.rgb(50,50,50),
-                        }
-                    },
-                    {
-                        type   : 'mediaState',
-                        options: {
-                            media      : element.id,
-                            mediaAction: 'playFull'
-                        },
-                        style : {
-                            bgcolor: self.rgb(50,50,54),
-                        }
-                    },
-                    {
-                        type   : 'mediaState',
-                        options: {
-                            media      : element.id,
-                            mediaAction: 'pause'
-                        },
-                        style : {
-                            bgcolor: self.rgb(200,200,40),
-                        }
-                    }]
-                });
-
-            }
-        }
-    }
-
-    // Cut Transition
-    presets.push({
-        category: 'Transitions',
-        label   : 'executeCut',
-        bank    : {
-            style  : 'text',
-            text   : 'CUT',
-            size   : '24',
-            color  : self.rgb(0,0,0),
-            bgcolor: self.rgb(200,200,200)
-        },
-        actions: [{
-            action : 'transitionCut',
-            options: {
-            }
-        }]
-    });
-
-    // Auto Transition
-    presets.push({
-        category: 'Transitions',
-        label   : 'executeAuto',
-        bank    : {
-            style  : 'text',
-            text   : 'AUTO',
-            size   : '24',
-            color  : self.rgb(0,0,0),
-            bgcolor: self.rgb(200,200,200)
-        },
-        actions: [{
-            action : 'transitionAuto',
-            options: {
-            }
-        }]
-    });
-
-     // Fade to Black
-     presets.push({
-        category: 'Transitions',
-        label   : 'executeFTB',
-        bank    : {
-            style  : 'text',
-            text   : 'Fade to Black',
-            size   : '14',
-            color  : self.rgb(0,0,0),
-            bgcolor: self.rgb(100,100,100),
-            latch  : true
-        },
-        actions: [{
-            action : 'fadeToBlack',
-            options: {
-                action: 'fadeIn'
-            }
-        }],
-        release_actions: [{
-            action : 'fadeToBlack',
-            options: {
-                action: 'fadeOut'
-            }
-        }],
-        feedbacks: [{
-            type   : 'fadeToBlack',
-            options: {},
-            style  : {
-                bgcolor: self.rgb(200,0,0)
-            }
-        }]
-    });
-   
-     // Streaming Toggle
-     presets.push({
-        category: 'System',
-        label   : 'toggleStreaming',
-        bank    : {
-            style  : 'text',
-            text   : 'Stream',
-            size   : '18',
-            color  : self.rgb(255,255,255),
-            bgcolor: self.rgb(0,150,0),
-            latch  : true
-        },
-        actions: [{
-            action : 'controlStream',
-            options: {
-                streamAction: 'startStream'
-            }
-        }],
-        release_actions: [{
-            action : 'controlStream',
-            options: {
-                streamAction: 'stopStream'
-            }
-        }],
-        feedbacks: [{
-            type   : 'streamState',
-            options: {
-                stateStream: 'transitioning'
-            },
-            style  : {
-                text   : 'Transitioning',
-                bgcolor: self.rgb(200,200,0)
-            }
-        },
-        {
-            type   : 'streamState',
-            options: {
-                stateStream: 'started'
-            },
-            style  : {
-                text   : 'Stream Started',
-                bgcolor: self.rgb(200,0,0)
-            }
-        }]
-    });
-
-     // Record Toggle
-     presets.push({
-        category: 'System',
-        label   : 'toggleRecording',
-        bank    : {
-            style  : 'text',
-            text   : 'Record',
-            size   : '18',
-            color  : self.rgb(255,255,255),
-            bgcolor: self.rgb(0,150,0),
-            latch  : true
-        },
-        actions: [{
-            action : 'controlRecord',
-            options: {
-                recordAction: 'startRecord'
-            }
-        }],
-        release_actions: [{
-            action : 'controlRecord',
-            options: {
-                recordAction: 'stopRecord'
-            }
-        }],
-        feedbacks: [{
-            type   : 'recordState',
-            options: {
-                stateRecord: 'transitioning'
-            },
-            style  : {
-                text   : 'Transitioning',
-                bgcolor: self.rgb(200,200,0)
-            }
-        },
-        {
-            type   : 'recordState',
-            options: {
-                stateRecord: 'started'
-            },
-            style  : {
-                text   : 'Recording',
-                bgcolor: self.rgb(200,0,0)
-            }
-        }]
-    });
-
-
-    
-    return presets;
-
+	const structure = [
+		{ id: 'transitions', name: 'Transitions', definitions: Object.keys(transitionPresets) },
+		{
+			id: 'gfx',
+			name: 'GFX',
+			definitions: templates(gfxPresets, 'gfx', values(GFX)),
+		},
+		{ id: 'master', name: 'Master Audio', definitions: Object.keys(masterPresets) },
+		{ id: 'system', name: 'System', definitions: Object.keys(systemPresets) },
+	]
+	const presets = { ...transitionPresets, ...gfxPresets, ...masterPresets, ...systemPresets }
+	if (inputs.length > 0) {
+		structure.unshift({ id: 'buses', name: 'Pgm/Pvw Bus', definitions: [previewSource, programSource] })
+		structure.push({ id: 'audio', name: 'Audio', definitions: audio })
+		Object.assign(presets, inputPresets)
+	}
+	if (players.length > 0) {
+		structure.push({ id: 'media', name: 'Media', definitions: templates(mediaPresets, 'media', players) })
+		Object.assign(presets, mediaPresets)
+	}
+	return { structure, presets }
 }

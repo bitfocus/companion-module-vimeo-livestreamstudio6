@@ -1,0 +1,28 @@
+{
+	"$schema": "../node_modules/@companion-module/base/assets/manifest.schema.json",
+	"type": "connection",
+	"id": "vimeo-livestreamstudio6",
+	"name": "vimeo-livestreamstudio6",
+	"shortname": "studio",
+	"description": "Controls Vimeo Livestream Studio 6",
+	"version": "0.0.0",
+	"license": "MIT",
+	"repository": "git+https://github.com/bitfocus/companion-module-vimeo-livestreamstudio6.git",
+	"bugs": "https://github.com/bitfocus/companion-module-vimeo-livestreamstudio6/issues",
+	"maintainers": [
+		{
+			"name": "Chad Carpenter",
+			"email": "ccarpenter@absolutepros.com"
+		}
+	],
+	"runtime": {
+		"type": "node26",
+		"api": "nodejs-ipc",
+		"apiVersion": "0.0.0",
+		"entrypoint": "../src/main.js"
+	},
+	"legacyIds": [],
+	"manufacturer": "Vimeo Livestream",
+	"products": ["Studio 6"],
+	"keywords": ["Vimeo Livestream Studio 6", "Software Production Switcher"]
+}
